@@ -11,6 +11,11 @@ tags:
   - folding
 summary: 一句话说明这个项目在做什么。
 
+# 将最新一轮模拟审稿的平均分填在这里；未评分时留空，实际零分填 0.0。
+mock_reviews:
+  top3:                   # 三大审稿平均分，0.0–6.0
+  top4:                   # 四大审稿平均分，0.0–6.0
+
 milestones:
   - title: 完成基线复现
     status: done          # todo | doing | done

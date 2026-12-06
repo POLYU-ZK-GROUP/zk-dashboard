@@ -71,6 +71,31 @@ a.card:hover { border-color: var(--accent); text-decoration: none; }
 .side-item:first-of-type { border-top: 0; padding-top: 0; }
 .row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 
+.sidebar { display: grid; gap: 16px; min-width: 0; }
+.ranking-entry { border-top: 3px solid var(--accent); }
+.ranking-kicker { color: var(--muted); font-size: 11px; }
+.ranking-entry h2 { margin: 4px 0 6px; }
+.ranking-entry p { margin: 0 0 14px; }
+.ranking-cta { display: flex; justify-content: space-between; color: var(--accent); font-size: 12px; }
+.ranking-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 20px; }
+.ranking-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.ranking-table { min-width: 720px; border: 0; border-radius: 0; }
+.ranking-table caption { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.ranking-table th, .ranking-table td { padding: 14px 16px; }
+.ranking-table th { white-space: nowrap; }
+.ranking-table th[aria-sort] { color: var(--accent); }
+.score-range { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+.score-cell { text-align: center; font-variant-numeric: tabular-nums; }
+.score-cell b { font-size: 18px; font-weight: 600; }
+.sorted-score { background: var(--accent-bg); color: var(--accent); }
+.paper-cell { width: 36%; overflow-wrap: anywhere; }
+.paper-cell a { font-weight: 500; }
+.venue-cell { min-width: 130px; overflow-wrap: anywhere; }
+.rank-cell { width: 72px; text-align: center; font-variant-numeric: tabular-nums; }
+.rank-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; }
+.rank-leading { border-radius: 8px; background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+a:focus-visible, select:focus-visible, .ranking-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
 table { width: 100%; border-collapse: collapse; background: var(--card);
   border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 th, td { text-align: left; padding: 8px 12px; border-top: 1px solid var(--line); vertical-align: top; }
@@ -87,4 +112,5 @@ code { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
   .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   main { padding: 16px 16px 40px; } header { padding: 10px 16px; }
   table { display: block; overflow-x: auto; }
+  .ranking-table { display: table; }
 }

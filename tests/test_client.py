@@ -114,6 +114,18 @@ class ValidateTest(unittest.TestCase):
         self.assertIn("nosuch99", errors[0])
         self.assertEqual(warnings, [])
 
+    def test_mock_review_scores_validate_and_normalize(self):
+        for reviews in (None, {}, {"top3": None}, {"top3": 0, "top4": 6}, {"top4": 4.25}):
+            doc = {**base(), "mock_reviews": reviews}
+            self.assertEqual(v.validate(doc), [])
+            self.assertEqual(v.validate(v.normalize(doc)), [])
+        self.assertEqual(v.normalize({**base(), "mock_reviews": {"top3": 4.25, "top4": None}})
+                         ["mock_reviews"], {"top3": 4.3})
+        for bad in (True, False, "4.5", -0.1, 6.1, float("nan"), float("inf"), [], {}):
+            self.assertInvalid({**base(), "mock_reviews": {"top3": bad}}, "mock_reviews.top3")
+        self.assertInvalid({**base(), "mock_reviews": []}, "mock_reviews")
+        self.assertInvalid({**base(), "mock_reviews": {"top5": 4}}, "未知字段")
+
     def test_check_venues_future_edition_is_warning(self):
         doc = {**base(), "targets": [{"venue": "crypto27", "role": "target"}]}
         errors, warnings = v.check_venues(doc, {"crypto26", "sp27"})

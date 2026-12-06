@@ -28,6 +28,7 @@ import urllib.parse
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from fastapi import FastAPI, HTTPException, Request
@@ -76,6 +77,7 @@ def init_db():
         # 旧库升级：CREATE TABLE IF NOT EXISTS 不会给已有的表加列
         for table, column, decl in (("projects", "abstract", "TEXT NOT NULL DEFAULT ''"),
                                     ("projects", "abstract_source", "TEXT NOT NULL DEFAULT ''"),
+                                    ("projects", "mock_reviews_json", "TEXT NOT NULL DEFAULT '{}'"),
                                     ("project_targets", "notification", "TEXT"),
                                     ("deadline_rounds", "notification_due", "TEXT")):
             if column not in {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}:
@@ -335,10 +337,11 @@ async def ingest(request: Request):
             dump = lambda v: json.dumps(v, ensure_ascii=False)
             con.execute(
                 "INSERT INTO projects (id, title, owner, stage, summary, abstract, abstract_source, members_json, tags_json, "
-                "milestones_json, blockers_json, commits_json, repo, last_sha, last_commit_at, updated_at) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
+                "milestones_json, blockers_json, commits_json, repo, last_sha, last_commit_at, updated_at, mock_reviews_json) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
                 "title=excluded.title, owner=excluded.owner, stage=excluded.stage, summary=excluded.summary, "
                 "abstract=excluded.abstract, abstract_source=excluded.abstract_source, "
+                "mock_reviews_json=excluded.mock_reviews_json, "
                 "members_json=excluded.members_json, tags_json=excluded.tags_json, "
                 "milestones_json=excluded.milestones_json, blockers_json=excluded.blockers_json, "
                 "commits_json=excluded.commits_json, repo=excluded.repo, last_sha=excluded.last_sha, "
@@ -347,7 +350,8 @@ async def ingest(request: Request):
                  abstract[:MAX_ABSTRACT], abstract_source[:200] if abstract else "",
                  dump(project.get("members") or []), dump(project.get("tags") or []),
                  dump(project.get("milestones") or []), dump(project.get("blockers") or []),
-                 dump(commits[:20]), repo, sha, last_commit_at, now_iso))
+                 dump(commits[:20]), repo, sha, last_commit_at, now_iso,
+                 dump(pv.normalize(project).get("mock_reviews", {}))))
             con.execute("DELETE FROM project_targets WHERE project_id=?", (pid,))
             for pos, t in enumerate(project.get("targets") or []):
                 kind = "venue" if "venue" in t else "journal"
@@ -591,6 +595,42 @@ def get_project(pid: str):
     return {"now": now.isoformat(timespec="seconds"), "project": strip_private(view)}
 
 
+@app.get("/api/v1/review-rankings")
+def review_rankings(sort: Literal["top3", "top4"] = "top3"):
+    """全站项目，按选定的模拟审稿平均分降序；同分并列，未评分不参与排名。"""
+    now = now_cst()
+    with closing(connect()) as con:
+        deadlines = load_deadlines(con)
+        tmap = targets_by_project(con)
+        projects = []
+        for row in con.execute("SELECT * FROM projects"):
+            targets = tmap.get(row["id"], [])
+            primary = [t for t in targets if t["role"] == "target"]
+            if not primary:
+                primary = [t for t in targets if t["role"] == "submitted"]
+            projects.append({
+                "id": row["id"], "title": row["title"],
+                "mock_reviews": json.loads(row["mock_reviews_json"]),
+                "targets": [resolve_target(t, deadlines, now) for t in primary],
+            })
+
+    def score(p):
+        return p["mock_reviews"].get(sort)
+
+    projects.sort(key=lambda p: (score(p) is None, -(score(p) or 0), p["id"]))
+    previous, rank = None, None
+    for pos, p in enumerate(projects, 1):
+        value = score(p)
+        if value is not None and value != previous:
+            rank = pos
+        p["rank"] = rank if value is not None else None
+        previous = value
+    return {"now": now.isoformat(timespec="seconds"), "sort": sort,
+            "summary": {"total": len(projects), **{
+                key: sum(p["mock_reviews"].get(key) is not None for p in projects)
+                for key in ("top3", "top4")}}, "projects": strip_private(projects)}
+
+
 @app.get("/api/v1/deadlines")
 def list_deadlines():
     """所有被项目挂靠的投稿日期。同一会议合并成一条，期刊每个项目各一条。"""
@@ -647,6 +687,11 @@ def page_home():
 
 @app.get("/deadlines")
 def page_deadlines():
+    return _index()
+
+
+@app.get("/rankings")
+def page_rankings():
     return _index()
 
 

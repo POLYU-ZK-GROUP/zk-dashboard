@@ -1,4 +1,4 @@
-// 课题组看板前端：只读，无构建。三个页面按路径分发，筛选状态只存在于 URL。
+// 课题组看板前端：只读，无构建。页面按路径分发，筛选状态只存在于 URL。
 'use strict';
 
 const STAGES = { idea: '选题', design: '设计', implementation: '实现', writing: '写作',
@@ -135,9 +135,15 @@ function sidePanel(deadlines) {
       <div class="muted">${d.projects.map(p =>
         `<a href="/p/${encodeURIComponent(p.id)}">${esc(p.title)}</a>`).join('、')}</div>
     </div>`).join('');
-  return `<aside class="card side"><h2>14 天内</h2>
+  return `<aside class="sidebar"><section class="card side"><h2>14 天内</h2>
     ${items || '<p class="muted small">14 天内没有投稿截止或录用通知。</p>'}
-    <p class="small"><a href="/deadlines">查看全部投稿日程</a></p></aside>`;
+    <p class="small"><a href="/deadlines">查看全部投稿日程</a></p></section>
+    <a class="card ranking-entry" href="/rankings">
+      <span class="ranking-kicker">全站论文</span>
+      <h2>模拟审稿得分排名</h2>
+      <p class="muted small">对比三大、四大审稿平均分与目标会议。</p>
+      <span class="ranking-cta">查看完整排名 <span aria-hidden="true">→</span></span>
+    </a></aside>`;
 }
 
 async function renderHome() {
@@ -167,6 +173,59 @@ async function renderHome() {
     go(next);
   }));
   app.querySelector('[data-clear]')?.addEventListener('click', () => go(new URLSearchParams()));
+}
+
+// ---- 模拟审稿排名 ----
+async function renderRankings() {
+  const q = new URLSearchParams(location.search);
+  const sort = q.get('sort') === 'top4' ? 'top4' : 'top3';
+  const data = await api('/review-rankings?sort=' + sort);
+  const scoreCell = (p, key) => {
+    const value = p.mock_reviews[key];
+    return `<td class="score-cell${key === sort ? ' sorted-score' : ''}">${value == null
+      ? '<span class="muted small">未评分</span>' : `<b>${value.toFixed(1)}</b>`}</td>`;
+  };
+  const venueNames = targets => targets.map(t => {
+    const url = safeUrl(t.url);
+    return url ? `<a href="${url}" target="_blank" rel="noopener">${esc(t.name)}</a>` : esc(t.name);
+  }).join('<br>') || '<span class="muted small">未设置</span>';
+  app.innerHTML = `<p class="small"><a href="/">← 返回总览</a></p>
+    <h1>模拟审稿得分排名</h1>
+    <p class="muted small">全站论文项目 · 评分范围 0.0–6.0，保留一位小数；同分并列，所选评分缺失的项目列在末尾，不参与排名。</p>
+    <div class="summary ranking-summary">
+      <div class="metric"><span class="muted small">论文项目</span><b>${data.summary.total}</b></div>
+      <div class="metric"><span class="muted small">已有三大评分</span><b>${data.summary.top3}</b></div>
+      <div class="metric"><span class="muted small">已有四大评分</span><b>${data.summary.top4}</b></div>
+    </div>
+    <div class="filters">
+      <label for="ranking-sort">排名依据</label>
+      <select id="ranking-sort">
+        <option value="top3"${sort === 'top3' ? ' selected' : ''}>三大审稿平均分 · 从高到低</option>
+        <option value="top4"${sort === 'top4' ? ' selected' : ''}>四大审稿平均分 · 从高到低</option>
+      </select>
+    </div>
+    ${data.projects.length ? `<div class="ranking-table-wrap" tabindex="0" role="region" aria-label="论文模拟审稿排名表">
+      <table class="ranking-table">
+        <caption class="muted small">按${sort === 'top3' ? '三大' : '四大'}审稿平均分降序排列 · ${data.summary.total} 篇论文</caption>
+        <thead><tr><th scope="col">排名</th><th scope="col">论文名</th>
+          <th scope="col"${sort === 'top3' ? ' aria-sort="descending"' : ''}>三大审稿平均分<span class="score-range">0.0–6.0</span></th>
+          <th scope="col"${sort === 'top4' ? ' aria-sort="descending"' : ''}>四大审稿平均分<span class="score-range">0.0–6.0</span></th>
+          <th scope="col">目标会议</th></tr></thead>
+        <tbody>${data.projects.map(p => `<tr>
+          <td class="rank-cell">${p.rank == null ? '<span class="muted">—</span>'
+            : `<span class="rank-badge${p.rank <= 3 ? ' rank-leading' : ''}">${p.rank}</span>`}</td>
+          <td class="paper-cell"><a href="/p/${encodeURIComponent(p.id)}">${esc(p.title)}</a></td>
+          ${scoreCell(p, 'top3')}${scoreCell(p, 'top4')}
+          <td class="venue-cell">${venueNames(p.targets)}</td></tr>`).join('')}</tbody>
+      </table></div>` : '<div class="empty">还没有论文项目推送进来。</div>'}
+    <p class="muted small">分数取自各项目同步的模拟审稿结果。未提供分数时显示“未评分”，0.0 表示实际零分。目标会议优先展示主要投稿目标，没有主要目标时展示已投稿会议或期刊。</p>`;
+  document.title = '模拟审稿得分排名 · 课题组看板';
+  app.querySelector('#ranking-sort').addEventListener('change', e => {
+    const next = new URLSearchParams(location.search);
+    next.set('sort', e.target.value);
+    history.replaceState(null, '', location.pathname + '?' + next);
+    renderRankings().catch(showError);
+  });
 }
 
 // ---- 投稿日程 ----
@@ -260,8 +319,10 @@ function showError(e) {
 (function main() {
   const path = location.pathname;
   const m = path.match(/^\/p\/([^/]+)\/?$/);
-  const page = m ? 'project' : path.startsWith('/deadlines') ? 'deadlines' : 'home';
+  const page = m ? 'project' : path.startsWith('/deadlines') ? 'deadlines'
+    : /^\/rankings\/?$/.test(path) ? 'rankings' : 'home';
   document.querySelector(`[data-nav="${page}"]`)?.classList.add('on');
-  (m ? renderProject(decodeURIComponent(m[1])) : page === 'deadlines' ? renderDeadlines() : renderHome())
+  (m ? renderProject(decodeURIComponent(m[1])) : page === 'deadlines' ? renderDeadlines()
+    : page === 'rankings' ? renderRankings() : renderHome())
     .catch(showError);
 })();

@@ -14,6 +14,7 @@ import os
 import re
 import sys
 import urllib.request
+from decimal import Decimal, ROUND_HALF_UP
 
 import yaml
 
@@ -28,7 +29,7 @@ CCFDDL_URL = "https://ccfddl.com/conference/allconf.yml"
 
 TOP_KEYS = {
     "schema", "title", "owner", "stage", "members", "tags",
-    "summary", "abstract_file", "milestones", "blockers", "targets",
+    "summary", "abstract_file", "milestones", "blockers", "targets", "mock_reviews",
 }
 LOGIN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
 TAG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
@@ -94,6 +95,18 @@ def validate(doc):
     af = doc.get("abstract_file")
     if af is not None and not (isinstance(af, str) and TEX_PATH_RE.match(af)):
         errors.append("abstract_file: 必须是仓库内 .tex 文件的相对路径")
+
+    reviews = doc.get("mock_reviews")
+    if reviews is not None:
+        if not isinstance(reviews, dict):
+            errors.append("mock_reviews: 必须是键值映射")
+        else:
+            _check_keys(reviews, {"top3", "top4"}, "mock_reviews", errors)
+            for key in ("top3", "top4"):
+                score = reviews.get(key)
+                if score is not None and (isinstance(score, bool)
+                        or not isinstance(score, (int, float)) or not 0 <= score <= 6):
+                    errors.append(f"mock_reviews.{key}: 必须是 0.0–6.0 的数值，未评分时留空")
 
     members = _check_list(doc, "members", errors)
     for i, m in enumerate(members or []):
@@ -197,6 +210,9 @@ def normalize(doc):
         out["summary"] = doc["summary"].strip()
     if doc.get("abstract_file"):
         out["abstract_file"] = doc["abstract_file"]
+    if doc.get("mock_reviews") is not None:
+        out["mock_reviews"] = {k: float(Decimal(str(value)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+                               for k, value in doc["mock_reviews"].items() if value is not None}
     return out   # 规范形式本身也能通过 validate()，服务端据此复验
 
 

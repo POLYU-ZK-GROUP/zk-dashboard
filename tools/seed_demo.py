@@ -21,26 +21,31 @@ DEMO = [
     ("folding-updatable", 2, dict(
         title="可更新证明的折叠方案", owner="alice", stage="implementation",
         members=["bob", "carol"], tags=["zk", "folding"], summary="用折叠方案降低可更新证明的更新开销。",
+        mock_reviews={"top3": 4.5, "top4": 4.0},
         milestones=[{"title": "完成基线复现", "status": "done", "due": day(-20)},
                     {"title": "主实验", "status": "doing", "due": day(5)},
                     {"title": "初稿", "status": "todo", "due": day(-2)}],
         targets=[{"venue": "pets27", "role": "target"}, {"venue": "uss27", "role": "backup"}])),
     ("anon-blocklist", 9, dict(
         title="匿名黑名单协议", owner="bob", stage="writing", members=["alice"], tags=["zk", "privacy"],
+        mock_reviews={"top3": 4.2, "top4": 4.8},
         blockers=[{"text": "等待合作方提供评测数据", "since": day(-12), "owner": "bob"}],
         targets=[{"venue": "eurosp27", "role": "target"},
                  {"journal": "IEEE TIFS", "planned": day(110), "role": "backup"}])),
     ("range-proof-opt", 18, dict(
         title="范围证明优化", owner="carol", stage="design", tags=["range-proof"],
+        mock_reviews={"top3": 0.0},
         targets=[{"venue": "crypto27", "role": "target"}])),
     ("lookup-zkvm", 4, dict(
         title="zkVM 中的查找表论证", owner="dave", stage="idea", members=["carol"], tags=["zkvm", "lookup"],
         targets=[{"journal": "Journal of Cryptology", "planned": day(10), "role": "target"}])),
     ("malleable-pcd", 30, dict(
         title="可延展 PCD", owner="alice", stage="submitted", members=["dave"], tags=["pcd"],
+        mock_reviews={"top3": 5.0, "top4": 4.5},
         targets=[{"venue": "eurocrypt27", "role": "submitted"}])),
     ("gpu-msm", 12, dict(
         title="GPU 上的 MSM 加速", owner="erin", stage="implementation", tags=["gpu", "msm"],
+        mock_reviews={"top3": 4.5, "top4": 5.2},
         blockers=[{"text": "GPU 配额不足"}], targets=[{"venue": "uss27", "role": "target"}])),
     ("old-survey", 60, dict(title="折叠方案综述", owner="erin", stage="paused", tags=["survey"])),
 ]

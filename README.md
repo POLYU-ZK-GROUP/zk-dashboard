@@ -13,7 +13,7 @@
 | `server/app.py` | 服务端：`/api/v1/ingest` 写入，`/api/v1/*` 只读接口，托管页面 |
 | `server/ccfddl.py` | 会议截稿同步（ccfddl.com → 北京时间），支持手工补充 |
 | `server/schema.sql` | SQLite 表结构 |
-| `server/static/` | 看板页面：总览 `/`、投稿日程 `/deadlines`、项目详情 `/p/{id}` |
+| `server/static/` | 看板页面：总览 `/`、投稿日程 `/deadlines`、模拟审稿排名 `/rankings`、项目详情 `/p/{id}` |
 | `tools/seed_demo.py` | 往本地开发服务器灌示例项目 |
 | `tools/dev_receiver.py` | 只验证推送链路用的极简接收端 |
 | `tests/` | 客户端与服务端测试 |
@@ -50,6 +50,20 @@ LAB_SYNC_SECRET=dev-secret .venv/bin/python tools/seed_demo.py
 | `tag` | 标签 |
 | `due` | N 天内有投稿日期 |
 | `stall` | `1` 放缓或停滞，`2` 仅停滞 |
+
+## 模拟审稿排名
+
+主页右侧“14 天内”卡片下方的入口和顶部导航可打开 `/rankings`，展示全站论文的排名、论文名、三大审稿平均分、四大审稿平均分及目标会议。默认按三大平均分降序，可切换为四大；同分并列，缺分的项目显示“未评分”且不参与排名。
+
+在各项目的 `project.yaml` 中加入最新一轮模拟审稿的平均分，随下一次推送同步：
+
+```yaml
+mock_reviews:
+  top3: 4.5
+  top4: 4.0
+```
+
+两项均可省略；范围为 0.0–6.0，保留一位小数。旧项目不需要补字段即可继续同步。完整规则见 [project.yaml 规范](docs/project-yaml.md#模拟审稿平均分mock_reviews)。
 
 ## 手工补充会议
 

@@ -106,6 +106,57 @@ class ServerTest(unittest.TestCase):
     def ids(self, query=""):
         return [p["id"] for p in self.projects(query)["projects"]]
 
+    # ---- 模拟审稿排名 ----
+    def test_rankings_sort_ties_missing_and_real_zero(self):
+        for pid, reviews in (("a", {"top3": 4.5, "top4": 3}), ("b", {"top3": 4.5, "top4": 6}),
+                             ("c", {"top3": 0}), ("d", {"top4": 4}), ("e", {})):
+            self.assertEqual(self.push(pid, mock_reviews=reviews).status_code, 200)
+        data = self.c.get("/api/v1/review-rankings").json()
+        self.assertEqual(data["sort"], "top3")
+        self.assertEqual(data["summary"], {"total": 5, "top3": 3, "top4": 3})
+        self.assertEqual([(p["id"], p["rank"]) for p in data["projects"]],
+                         [("a", 1), ("b", 1), ("c", 3), ("d", None), ("e", None)])
+        rows = self.c.get("/api/v1/review-rankings?sort=top4").json()["projects"]
+        self.assertEqual([(p["id"], p["rank"]) for p in rows],
+                         [("b", 1), ("d", 2), ("a", 3), ("c", None), ("e", None)])
+        self.assertEqual(self.c.get("/api/v1/review-rankings?sort=bad").status_code, 422)
+
+    def test_rankings_round_scores_and_resolve_primary_targets(self):
+        self.sync(ccfddl_data("2026-12-01 23:59:59"))
+        self.push("a", mock_reviews={"top3": 4.25}, targets=[
+            {"venue": "testconf27", "role": "target"}, {"venue": "other27", "role": "backup"}])
+        self.push("b", mock_reviews={"top3": 4.3}, targets=[
+            {"journal": "IEEE TIFS", "planned": "2027-03-01", "role": "submitted"}])
+        rows = self.c.get("/api/v1/review-rankings").json()["projects"]
+        self.assertEqual([p["rank"] for p in rows], [1, 1])
+        self.assertEqual(rows[0]["mock_reviews"], {"top3": 4.3})
+        self.assertEqual([t["name"] for t in rows[0]["targets"]], ["TESTCONF 2027"])
+        self.assertEqual([t["name"] for t in rows[1]["targets"]], ["IEEE TIFS"])
+
+    def test_rankings_empty_legacy_and_stale_push(self):
+        self.assertEqual(self.c.get("/api/v1/review-rankings").json()["projects"], [])
+        self.push("legacy")
+        self.push("scored", mock_reviews={"top3": 5})
+        self.push("scored", days_ago=10, mock_reviews={"top3": 1})
+        rows = self.c.get("/api/v1/review-rankings").json()["projects"]
+        self.assertEqual(rows[0]["mock_reviews"], {"top3": 5.0})
+        self.assertEqual(rows[1]["mock_reviews"], {})
+        self.assertIsNone(rows[1]["rank"])
+        self.assertEqual(self.push("invalid", mock_reviews={"top4": 7}).status_code, 400)
+        self.push("scored", days_ago=0)  # 删除字段可清空旧评分
+        self.assertTrue(all(p["rank"] is None for p in
+                            self.c.get("/api/v1/review-rankings").json()["projects"]))
+
+    def test_old_database_adds_review_column_without_losing_projects(self):
+        self.push("legacy")
+        with closing(srv.connect()) as con:
+            con.execute("ALTER TABLE projects DROP COLUMN mock_reviews_json")
+            con.commit()
+        srv.init_db()
+        srv.init_db()  # 重复升级安全
+        rows = self.c.get("/api/v1/review-rankings").json()["projects"]
+        self.assertEqual([(p["id"], p["mock_reviews"]) for p in rows], [("legacy", {})])
+
     # ---- 写入 ----
     def test_ingest_rejects_bad_signature_and_old_timestamp(self):
         self.assertEqual(self.push("p1", secret="wrong").status_code, 401)
@@ -408,12 +459,12 @@ class ServerTest(unittest.TestCase):
     def test_view_password_protects_pages_but_not_ingest(self):
         os.environ["LAB_VIEW_PASSWORD"] = "letmein-123"
         try:
-            for path in ("/", "/deadlines", "/p/x", "/static/app.js"):
+            for path in ("/", "/deadlines", "/rankings", "/p/x", "/static/app.js"):
                 r = self.c.get(path, follow_redirects=False)
                 self.assertEqual(r.status_code, 303, path)
                 self.assertTrue(r.headers["location"].startswith("/login?next="), path)
                 self.assertNotIn("www-authenticate", r.headers)       # 不再弹浏览器登录框
-            for path in ("/api/v1/projects", "/api/v1/deadlines"):
+            for path in ("/api/v1/projects", "/api/v1/deadlines", "/api/v1/review-rankings"):
                 r = self.c.get(path)
                 self.assertEqual(r.status_code, 401, path)
                 self.assertNotIn("www-authenticate", r.headers)
@@ -496,7 +547,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((p["milestones"][0]["title"], p["blockers"][0]["text"], len(p["commits"])),
                          ("m", "b", 1))
         self.assertEqual(self.c.get("/api/v1/projects/nope").status_code, 404)
-        for path in ("/", "/deadlines", "/p/p1", "/static/app.js"):
+        for path in ("/", "/deadlines", "/rankings", "/p/p1", "/static/app.js"):
             self.assertEqual(self.c.get(path).status_code, 200, path)
         self.assertIn("Disallow: /", self.c.get("/robots.txt").text)
         self.assertNotIn("_when", json.dumps(self.c.get("/api/v1/deadlines").json()))
