@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS projects (
     summary         TEXT NOT NULL DEFAULT '',
     abstract        TEXT NOT NULL DEFAULT '',    -- CI 取到的描述：论文摘要，或 STATE.md 的 thesis
     abstract_source TEXT NOT NULL DEFAULT '',    -- 它取自哪个文件
-    mock_reviews_json TEXT NOT NULL DEFAULT '{}', -- 三大 / 四大模拟审稿平均分；缺失不等于零分
+    mock_reviews_json TEXT NOT NULL DEFAULT '{}', -- 三大 / 四大平均分（6 分制）与 Novelty（10 分制）
     members_json    TEXT NOT NULL DEFAULT '[]',
     tags_json       TEXT NOT NULL DEFAULT '[]',
     milestones_json TEXT NOT NULL DEFAULT '[]',

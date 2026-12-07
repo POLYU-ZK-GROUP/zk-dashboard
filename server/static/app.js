@@ -141,7 +141,7 @@ function sidePanel(deadlines) {
     <a class="card ranking-entry" href="/rankings">
       <span class="ranking-kicker">全站论文</span>
       <h2>模拟审稿得分排名</h2>
-      <p class="muted small">对比三大、四大审稿平均分与目标会议。</p>
+      <p class="muted small">对比三大、四大审稿平均分、Novelty 评分与目标会议。</p>
       <span class="ranking-cta">查看完整排名 <span aria-hidden="true">→</span></span>
     </a></aside>`;
 }
@@ -178,7 +178,8 @@ async function renderHome() {
 // ---- 模拟审稿排名 ----
 async function renderRankings() {
   const q = new URLSearchParams(location.search);
-  const sort = q.get('sort') === 'top4' ? 'top4' : 'top3';
+  const scoreLabels = { top3: '三大审稿平均分', top4: '四大审稿平均分', novelty: 'Novelty 评分' };
+  const sort = Object.hasOwn(scoreLabels, q.get('sort')) ? q.get('sort') : 'top3';
   const data = await api('/review-rankings?sort=' + sort);
   const scoreCell = (p, key) => {
     const value = p.mock_reviews[key];
@@ -191,31 +192,34 @@ async function renderRankings() {
   }).join('<br>') || '<span class="muted small">未设置</span>';
   app.innerHTML = `<p class="small"><a href="/">← 返回总览</a></p>
     <h1>模拟审稿得分排名</h1>
-    <p class="muted small">全站论文项目 · 评分范围 0.0–6.0，保留一位小数；同分并列，所选评分缺失的项目列在末尾，不参与排名。</p>
+    <p class="muted small">全站论文项目 · 三大、四大评分为 0.0–6.0，Novelty 评分为 0.0–10.0，均保留一位小数；同分并列，所选评分缺失的项目列在末尾，不参与排名。</p>
     <div class="summary ranking-summary">
       <div class="metric"><span class="muted small">论文项目</span><b>${data.summary.total}</b></div>
       <div class="metric"><span class="muted small">已有三大评分</span><b>${data.summary.top3}</b></div>
       <div class="metric"><span class="muted small">已有四大评分</span><b>${data.summary.top4}</b></div>
+      <div class="metric"><span class="muted small">已有 Novelty 评分</span><b>${data.summary.novelty}</b></div>
     </div>
     <div class="filters">
       <label for="ranking-sort">排名依据</label>
       <select id="ranking-sort">
         <option value="top3"${sort === 'top3' ? ' selected' : ''}>三大审稿平均分 · 从高到低</option>
         <option value="top4"${sort === 'top4' ? ' selected' : ''}>四大审稿平均分 · 从高到低</option>
+        <option value="novelty"${sort === 'novelty' ? ' selected' : ''}>Novelty 评分 · 从高到低</option>
       </select>
     </div>
     ${data.projects.length ? `<div class="ranking-table-wrap" tabindex="0" role="region" aria-label="论文模拟审稿排名表">
       <table class="ranking-table">
-        <caption class="muted small">按${sort === 'top3' ? '三大' : '四大'}审稿平均分降序排列 · ${data.summary.total} 篇论文</caption>
+        <caption class="muted small">按${scoreLabels[sort]}降序排列 · ${data.summary.total} 篇论文</caption>
         <thead><tr><th scope="col">排名</th><th scope="col">论文名</th>
           <th scope="col"${sort === 'top3' ? ' aria-sort="descending"' : ''}>三大审稿平均分<span class="score-range">0.0–6.0</span></th>
           <th scope="col"${sort === 'top4' ? ' aria-sort="descending"' : ''}>四大审稿平均分<span class="score-range">0.0–6.0</span></th>
+          <th scope="col"${sort === 'novelty' ? ' aria-sort="descending"' : ''}>Novelty 评分<span class="score-range">0.0–10.0</span></th>
           <th scope="col">目标会议</th></tr></thead>
         <tbody>${data.projects.map(p => `<tr>
           <td class="rank-cell">${p.rank == null ? '<span class="muted">—</span>'
             : `<span class="rank-badge${p.rank <= 3 ? ' rank-leading' : ''}">${p.rank}</span>`}</td>
           <td class="paper-cell"><a href="/p/${encodeURIComponent(p.id)}">${esc(p.title)}</a></td>
-          ${scoreCell(p, 'top3')}${scoreCell(p, 'top4')}
+          ${scoreCell(p, 'top3')}${scoreCell(p, 'top4')}${scoreCell(p, 'novelty')}
           <td class="venue-cell">${venueNames(p.targets)}</td></tr>`).join('')}</tbody>
       </table></div>` : '<div class="empty">还没有论文项目推送进来。</div>'}
     <p class="muted small">分数取自各项目同步的模拟审稿结果。未提供分数时显示“未评分”，0.0 表示实际零分。目标会议优先展示主要投稿目标，没有主要目标时展示已投稿会议或期刊。</p>`;

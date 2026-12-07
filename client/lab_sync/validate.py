@@ -25,6 +25,7 @@ STAGES = (
 )
 MILESTONE_STATUSES = ("todo", "doing", "done")
 TARGET_ROLES = ("target", "backup", "submitted")
+SCORE_LIMITS = {"top3": 6, "top4": 6, "novelty": 10}
 CCFDDL_URL = "https://ccfddl.com/conference/allconf.yml"
 
 TOP_KEYS = {
@@ -101,12 +102,12 @@ def validate(doc):
         if not isinstance(reviews, dict):
             errors.append("mock_reviews: 必须是键值映射")
         else:
-            _check_keys(reviews, {"top3", "top4"}, "mock_reviews", errors)
-            for key in ("top3", "top4"):
+            _check_keys(reviews, set(SCORE_LIMITS), "mock_reviews", errors)
+            for key, maximum in SCORE_LIMITS.items():
                 score = reviews.get(key)
                 if score is not None and (isinstance(score, bool)
-                        or not isinstance(score, (int, float)) or not 0 <= score <= 6):
-                    errors.append(f"mock_reviews.{key}: 必须是 0.0–6.0 的数值，未评分时留空")
+                        or not isinstance(score, (int, float)) or not 0 <= score <= maximum):
+                    errors.append(f"mock_reviews.{key}: 必须是 0.0–{maximum}.0 的数值，未评分时留空")
 
     members = _check_list(doc, "members", errors)
     for i, m in enumerate(members or []):

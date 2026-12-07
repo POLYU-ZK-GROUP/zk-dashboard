@@ -53,7 +53,7 @@ LAB_SYNC_SECRET=dev-secret .venv/bin/python tools/seed_demo.py
 
 ## 模拟审稿排名
 
-主页右侧“14 天内”卡片下方的入口和顶部导航可打开 `/rankings`，展示全站论文的排名、论文名、三大审稿平均分、四大审稿平均分及目标会议。默认按三大平均分降序，可切换为四大；同分并列，缺分的项目显示“未评分”且不参与排名。
+主页右侧“14 天内”卡片下方的入口和顶部导航可打开 `/rankings`，展示全站论文的排名、论文名、三大审稿平均分、四大审稿平均分、Novelty 评分及目标会议。默认按三大平均分降序，可切换为四大或 Novelty；同分并列，缺分的项目显示“未评分”且不参与排名。
 
 在各项目的 `project.yaml` 中加入最新一轮模拟审稿的平均分，随下一次推送同步：
 
@@ -61,9 +61,10 @@ LAB_SYNC_SECRET=dev-secret .venv/bin/python tools/seed_demo.py
 mock_reviews:
   top3: 4.5
   top4: 4.0
+  novelty: 8.5
 ```
 
-两项均可省略；范围为 0.0–6.0，保留一位小数。旧项目不需要补字段即可继续同步。完整规则见 [project.yaml 规范](docs/project-yaml.md#模拟审稿平均分mock_reviews)。
+三项均可独立省略或留空；三大、四大范围为 0.0–6.0，Novelty 范围为 0.0–10.0，均保留一位小数。已有 `lab-sync` 工作流会自动校验、采集并推送这些字段，无需新增 Secret；旧项目不补字段也可继续同步。完整规则与 CI 链路见 [project.yaml 规范](docs/project-yaml.md#模拟审稿平均分mock_reviews)。
 
 ## 手工补充会议
 

@@ -15,6 +15,7 @@ summary: 一句话说明这个项目在做什么。
 mock_reviews:
   top3:                   # 三大审稿平均分，0.0–6.0
   top4:                   # 四大审稿平均分，0.0–6.0
+  novelty:                # Novelty 评分，0.0–10.0
 
 milestones:
   - title: 完成基线复现

@@ -596,7 +596,7 @@ def get_project(pid: str):
 
 
 @app.get("/api/v1/review-rankings")
-def review_rankings(sort: Literal["top3", "top4"] = "top3"):
+def review_rankings(sort: Literal["top3", "top4", "novelty"] = "top3"):
     """全站项目，按选定的模拟审稿平均分降序；同分并列，未评分不参与排名。"""
     now = now_cst()
     with closing(connect()) as con:
@@ -628,7 +628,7 @@ def review_rankings(sort: Literal["top3", "top4"] = "top3"):
     return {"now": now.isoformat(timespec="seconds"), "sort": sort,
             "summary": {"total": len(projects), **{
                 key: sum(p["mock_reviews"].get(key) is not None for p in projects)
-                for key in ("top3", "top4")}}, "projects": strip_private(projects)}
+                for key in pv.SCORE_LIMITS}}, "projects": strip_private(projects)}
 
 
 @app.get("/api/v1/deadlines")

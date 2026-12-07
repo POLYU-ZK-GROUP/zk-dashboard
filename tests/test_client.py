@@ -6,11 +6,13 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "client", "lab_sync"))
 
 import abstract  # noqa: E402
+import collect  # noqa: E402
 import signing  # noqa: E402
 import validate as v  # noqa: E402
 
@@ -125,6 +127,28 @@ class ValidateTest(unittest.TestCase):
             self.assertInvalid({**base(), "mock_reviews": {"top3": bad}}, "mock_reviews.top3")
         self.assertInvalid({**base(), "mock_reviews": []}, "mock_reviews")
         self.assertInvalid({**base(), "mock_reviews": {"top5": 4}}, "未知字段")
+
+    def test_novelty_uses_ten_point_scale(self):
+        for score in (0, 6.5, 9.95, 10, None):
+            doc = {**base(), "mock_reviews": {"novelty": score}}
+            self.assertEqual(v.validate(doc), [])
+            self.assertEqual(v.validate(v.normalize(doc)), [])
+        self.assertEqual(v.normalize({**base(), "mock_reviews": {"novelty": 9.95}})
+                         ["mock_reviews"], {"novelty": 10.0})
+        for bad in (-0.1, 10.1, True, False, "8.5", float("nan"), float("inf"), [], {}):
+            self.assertInvalid({**base(), "mock_reviews": {"novelty": bad}}, "mock_reviews.novelty")
+        for key in ("top3", "top4"):
+            self.assertInvalid({**base(), "mock_reviews": {key: 6.5}}, f"mock_reviews.{key}")
+
+    def test_ci_collect_includes_all_scores_in_payload(self):
+        doc = v.load(EXAMPLE)
+        doc["mock_reviews"] = {"top3": 4.25, "top4": 5, "novelty": 9.95}
+        with tempfile.TemporaryDirectory() as root, patch.object(collect, "recent_commits", return_value=[{
+                "sha": "a" * 40, "date": "2026-12-07T12:00:00+08:00", "author": "alice", "message": "m"}]), \
+                patch.dict(os.environ, {"GITHUB_REPOSITORY": "POLYU-ZK-GROUP/test-paper"}):
+            payload = collect.build_payload(doc, root)
+        self.assertEqual(json.loads(json.dumps(payload))["project"]["mock_reviews"],
+                         {"top3": 4.3, "top4": 5.0, "novelty": 10.0})
 
     def test_check_venues_future_edition_is_warning(self):
         doc = {**base(), "targets": [{"venue": "crypto27", "role": "target"}]}

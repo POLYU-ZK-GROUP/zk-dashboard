@@ -113,7 +113,7 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(self.push(pid, mock_reviews=reviews).status_code, 200)
         data = self.c.get("/api/v1/review-rankings").json()
         self.assertEqual(data["sort"], "top3")
-        self.assertEqual(data["summary"], {"total": 5, "top3": 3, "top4": 3})
+        self.assertEqual(data["summary"], {"total": 5, "top3": 3, "top4": 3, "novelty": 0})
         self.assertEqual([(p["id"], p["rank"]) for p in data["projects"]],
                          [("a", 1), ("b", 1), ("c", 3), ("d", None), ("e", None)])
         rows = self.c.get("/api/v1/review-rankings?sort=top4").json()["projects"]
@@ -132,6 +132,26 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(rows[0]["mock_reviews"], {"top3": 4.3})
         self.assertEqual([t["name"] for t in rows[0]["targets"]], ["TESTCONF 2027"])
         self.assertEqual([t["name"] for t in rows[1]["targets"]], ["IEEE TIFS"])
+
+    def test_novelty_ingest_rankings_ties_and_validation(self):
+        for pid, reviews in (("a", {"top3": 5, "top4": 4.5, "novelty": 9.95}),
+                             ("b", {"novelty": 10}), ("c", {"novelty": 0}),
+                             ("d", {"novelty": None}), ("e", {"novelty": 8.5})):
+            self.assertEqual(self.push(pid, mock_reviews=reviews).status_code, 200)
+        data = self.c.get("/api/v1/review-rankings?sort=novelty").json()
+        self.assertEqual(data["sort"], "novelty")
+        self.assertEqual(data["summary"], {"total": 5, "top3": 1, "top4": 1, "novelty": 4})
+        self.assertEqual([(p["id"], p["rank"]) for p in data["projects"]],
+                         [("a", 1), ("b", 1), ("e", 3), ("c", 4), ("d", None)])
+        self.assertEqual(data["projects"][0]["mock_reviews"], {"top3": 5, "top4": 4.5, "novelty": 10})
+        for bad in (10.1, -0.1, True, "8.5"):
+            self.assertEqual(self.push("invalid", mock_reviews={"novelty": bad}).status_code, 400)
+        self.push("a", days_ago=10, mock_reviews={"novelty": 1})
+        self.assertEqual(self.c.get("/api/v1/review-rankings?sort=novelty").json()
+                         ["projects"][0]["mock_reviews"]["novelty"], 10)
+        self.push("a", days_ago=0, mock_reviews={"top3": 5})
+        self.assertNotIn("novelty", next(p for p in self.c.get("/api/v1/review-rankings").json()
+                                        ["projects"] if p["id"] == "a")["mock_reviews"])
 
     def test_rankings_empty_legacy_and_stale_push(self):
         self.assertEqual(self.c.get("/api/v1/review-rankings").json()["projects"], [])

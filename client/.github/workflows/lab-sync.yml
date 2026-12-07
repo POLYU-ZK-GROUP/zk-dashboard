@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  LAB_TOOLS_REPO: FranklinZty/zk-dashboard
+  LAB_TOOLS_REPO: POLYU-ZK-GROUP/zk-dashboard
   LAB_TOOLS_REF: main
   LAB_SYNC_URL: http://120.77.59.95/api/v1/ingest
 

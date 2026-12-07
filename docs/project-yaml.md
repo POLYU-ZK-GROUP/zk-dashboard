@@ -23,7 +23,7 @@
 | `milestones` | 否 | 列表 | 见下方 |
 | `blockers` | 否 | 列表 | 见下方。列表非空即视为「阻塞」 |
 | `targets` | 否 | 列表 | 投稿目标，见下方 |
-| `mock_reviews` | 否 | 键值映射 | 三大、四大模拟审稿平均分，见下方 |
+| `mock_reviews` | 否 | 键值映射 | 三大、四大模拟审稿平均分与 Novelty 评分，见下方 |
 
 出现未列出的字段会校验失败，防止拼写错误被悄悄忽略。
 
@@ -35,15 +35,30 @@
 mock_reviews:
   top3: 4.5   # 三大审稿平均分，0.0–6.0
   top4: 4.0   # 四大审稿平均分，0.0–6.0
+  novelty: 8.5 # Novelty 评分，0.0–10.0
 ```
 
-- 两项都可省略，也可留空（`null`）；未评分显示“未评分”，不会按零分处理。
+- 三项都可独立省略，也可留空（`null`）；未评分显示“未评分”，不会按零分处理。
+- `top3`、`top4` 为 6 分制；`novelty` 为 10 分制，各项分别校验上限。
 - 必须填数值，不能填带引号的字符串；实际零分可填 `0.0`。
 - 填入的是模拟审稿结果的平均分。看板不生成审稿意见或猜测分数，也不从自由格式的审稿文档提取分数。
 - 同步时四舍五入到一位小数，排名以同步后的分数为准。
-- `/rankings` 展示全站项目，默认按三大平均分降序；`/rankings?sort=top4` 按四大降序。同分并列（例如 1、1、3），缺少所选分数的项目排在末尾且不参与排名。
+- `/rankings` 展示全站项目，默认按三大平均分降序；`/rankings?sort=top4` 按四大降序，`/rankings?sort=novelty` 按 Novelty 降序。同分并列（例如 1、1、3），缺少所选分数的项目排在末尾且不参与排名。
 - 目标会议取 `role: target` 的目标；没有时取 `role: submitted`。备选会议不作为主要目标展示。期刊目标也会显示。
 - 主页右侧“14 天内”下方及顶部导航均可进入完整排名页。
+
+### CI 自动同步
+
+现有 `lab-sync` 工作流从看板仓库的 `main` 拉取最新脚本。只需修改各工程根目录的 `project.yaml`，提交并 push：
+
+1. `validate.py` 校验三个字段的类型和范围。
+2. `collect.py` 将它们规范化到 payload 的 `project.mock_reviews` 中。
+3. `push.py` 使用 GitHub OIDC 身份令牌推送到 `/api/v1/ingest`。
+4. 后端复验后保存，排名页从 `/api/v1/review-rankings` 读取并展示。
+
+已使用该工作流的工程不需要新增 Secret 或改变 payload 版本。旧仓库地址 `FranklinZty/zk-dashboard` 目前会重定向到 `POLYU-ZK-GROUP/zk-dashboard`；新接入请使用示例工作流中的组织地址。若工程固定了旧版脚本的提交号，需要更新到支持评分字段的版本。
+
+本地可先运行 `python client/lab_sync/validate.py project.yaml` 和 `python client/lab_sync/collect.py project.yaml -o payload.json` 检查；工程中脚本实际位置以工作流为准（示例为 `.lab-tools/client/lab_sync/`）。
 
 ## 项目描述的来源
 
